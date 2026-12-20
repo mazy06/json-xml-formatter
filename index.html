@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JSON XML Formatter</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.dataset.theme=(()=>{try{return localStorage.getItem('theme')}catch{}})()||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')</script>
+</head>
+<body>
+<header class="top">
+  <h1><img src="icon.svg" alt="">JSON XML Formatter</h1>
+  <span class="grow"></span>
+  <select id="indent" aria-label="Indentation"><option value="2">2 espaces</option><option value="4">4 espaces</option><option value="tab">Tabulation</option><option value="0">Sur une ligne</option></select>
+  <label class="check" id="sortBox"><input type="checkbox" id="sort">Trier les clés</label>
+  <label class="check" id="shortBox"><input type="checkbox" id="short">Listes courtes sur une ligne</label>
+  <button class="icon" id="theme" aria-label="Changer de thème" title="Changer de thème"><svg class="i" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg></button>
+</header>
+<div id="message" role="status"></div>
+<main>
+  <section class="pane" id="left" aria-labelledby="inTitle">
+    <header><h2 id="inTitle">Ton texte</h2><span class="grow"></span>
+      <label class="file"><input type="file" id="file" accept=".json,.xml,.xsd,.wsdl,.svg,.html,.txt,.log,.geojson,.pom" style="position:absolute;opacity:0;width:1px">Ouvrir</label>
+      <button id="sample">Exemple</button><button id="clear">Effacer</button></header>
+    <div class="edit"><div class="gutter" id="gutter" aria-hidden="true"></div><textarea id="in" spellcheck="false" autocomplete="off" autocapitalize="off" aria-labelledby="inTitle" placeholder="Colle du JSON ou du XML, ou dépose un fichier ici"></textarea></div>
+  </section>
+  <section class="pane" aria-label="Résultat">
+    <header><div class="tabs" role="tablist"><button role="tab" id="tabText" aria-selected="true" aria-controls="out">Texte</button><button role="tab" id="tabTree" aria-selected="false" aria-controls="treeView">Arbre</button></div>
+      <input type="search" id="find" placeholder="Chercher dans l’arbre" aria-label="Chercher dans l’arbre" hidden><span class="grow"></span>
+      <button id="save">Enregistrer</button><button class="main" id="copy">Copier</button></header>
+    <pre id="out" tabindex="0"></pre>
+    <div id="treeView" hidden style="flex:1;min-height:0;display:flex;flex-direction:column"><div id="tree" class="mono"></div>
+      <div class="path"><code id="path">Clique sur un élément pour voir son chemin</code><button id="copyPath" disabled>Copier le chemin</button></div></div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
