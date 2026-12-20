@@ -18,6 +18,8 @@
   <img src="docs/texte-clair.png" alt="JSON mis en forme et coloré à côté du texte d'origine" width="850">
 </picture>
 
+[Application de bureau](https://github.com/mazy06/json-xml-formatter/releases/tag/desktop-1.0.0) · [Code signing policy](CODE_SIGNING.md)
+
 </div>
 
 ## Pourquoi
@@ -28,7 +30,7 @@ Un JSON copié depuis un log tient sur une ligne, contient une virgule en trop, 
 
 Il n'y en a pas : [ouvre la version en ligne](https://mazy06.github.io/json-xml-formatter/) dans ton navigateur.
 
-Pour l'utiliser sans connexion, [télécharge le projet](https://github.com/mazy06/json-xml-formatter/archive/refs/heads/main.zip), décompresse-le et ouvre `index.html` dans ton navigateur, sur macOS, Windows ou Linux.
+Pour l’utiliser hors ligne, télécharge [l’application Windows ou macOS](https://mazytoufik.com/projets/json-xml-formatter#installation).
 
 Dans les deux cas, **ton texte ne quitte jamais ton ordinateur** : tout le travail se fait dans la page, qui n'envoie rien et ne contient aucun suivi.
 
