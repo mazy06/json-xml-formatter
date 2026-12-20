@@ -11,6 +11,7 @@
 [![build](https://github.com/mazy06/json-xml-formatter/actions/workflows/build.yml/badge.svg)](https://github.com/mazy06/json-xml-formatter/actions/workflows/build.yml)
 ![Sans installation](https://img.shields.io/badge/installation-aucune-brightgreen)
 ![macOS · Windows · Linux](https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-lightgrey)
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-lightgrey)](LICENSE)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/texte-sombre.png">
@@ -67,3 +68,7 @@ node --test
 ```
 
 `core.js` contient l'analyse et la mise en forme, `check.js` la comparaison et le schéma, `app.js` l'interface.
+
+## Licence
+
+[MIT](LICENSE)
