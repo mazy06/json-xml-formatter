@@ -1,9 +1,9 @@
 (() => {
   'use strict';
-  const F = window.Formatter, $ = id => document.getElementById(id);
+  const F = window.Formatter, C = window.Check, $ = id => document.getElementById(id);
   const input = $('in'), out = $('out'), message = $('message'), treeBox = $('tree'), gutter = $('gutter');
   const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private window */ } } };
-  let result = '', kind = 'json', tree = null, errorLine = 0, path = '', fixes = [], timer;
+  let result = '', kind = 'json', tree = null, parsed = null, errorLine = 0, path = '', fixes = [], timer;
 
   const SAMPLE = '{"commande":{"id":9007199254740993,"total":129.90,"client":{"nom":"Nadia Martin","email":null,"vip":true},"lignes":[{"produit":"Clavier","quantite":1,"prix":89.90},{"produit":"Souris","quantite":2,"prix":20.00}],"etiquettes":["urgent","cadeau"]}}';
 
@@ -18,13 +18,14 @@
 
   function run() {
     const text = input.value;
-    errorLine = 0; tree = null; result = '';
+    errorLine = 0; tree = parsed = null; result = '';
     message.className = ''; message.replaceChildren();
     if (!text.trim()) { message.append('Colle du JSON ou du XML à gauche. Tout reste sur ton ordinateur.'); show(); return; }
     kind = F.detect(text);
     $('sortBox').hidden = $('shortBox').hidden = kind === 'xml';
     try {
       tree = (kind === 'xml' ? F.parseXml(text) : F.parseJson(text)).tree;
+      parsed = tree;
       if (kind === 'xml') result = F.printXml(tree, unit());
       else { if ($('sort').checked) tree = F.sortKeys(tree); result = F.printJson(tree, unit(), $('short').checked ? 80 : 0); }
       const s = F.stats(tree), size = new Blob([text]).size;
@@ -50,7 +51,7 @@
 
   function button(text, click, cls) { const b = el('button', cls, text); b.onclick = click; return b; }
   function setText(text) { input.focus(); input.select(); if (!document.execCommand('insertText', false, text)) input.value = text; changed(); }
-  function go(pos) { input.focus(); input.setSelectionRange(pos, Math.min(pos + 1, input.value.length)); input.scrollTop = (F.position(input.value, pos).line - 6) * 20; }
+  function go(pos, area = input) { area.focus(); area.setSelectionRange(pos, Math.min(pos + 1, area.value.length)); area.scrollTop = (F.position(area.value, pos).line - (area === input ? 6 : 3)) * 20; }
 
   function show() {
     const lines = input.value.split('\n').length;
@@ -61,6 +62,7 @@
     // Colouring a very large text would freeze the page.
     if (result.length > 600000) out.textContent = result; else out.innerHTML = kind === 'xml' ? colorXml(result) : colorJson(result);
     if (!treeView.hidden) drawTree();
+    if (!checkView.hidden) check();
   }
   const range = (a, b) => { let s = ''; for (let i = a; i <= b; i++) s += i + (i < b || errorLine && i < errorLine ? '\n' : ''); return s; };
 
@@ -72,7 +74,7 @@
   // ---- Tree -------------------------------------------------------------------------------
 
   const treeView = $('treeView');
-  const step = key => { const k = JSON.parse(key); return /^[A-Za-z_]\w*$/.test(k) ? '.' + k : '[' + key + ']'; };
+  const step = C.step;
 
   /** Children of a node as {label, node, path}. */
   function children(n, p) {
@@ -119,26 +121,78 @@
     hits.forEach(h => treeBox.append(row({ ...h, label: h.path }, 0)));
   }
 
+  // ---- Comparison and schema ----------------------------------------------------------------
+
+  const checkView = $('checkView'), other = $('other'), KINDS = { added: 'Ajouté', removed: 'Retiré', changed: 'Modifié' };
+  const OTHER = {
+    compare: { title: 'Nouvelle version', hint: 'Colle ici la version à comparer avec celle de gauche', text: SAMPLE.replace('"total":129.90', '"total":149.90').replace('"email":null,', '').replace('"quantite":2', '"quantite":3').replace('"cadeau"', '"cadeau","fragile"') },
+    schema: { title: 'JSON Schema', hint: 'Colle ici le JSON Schema à respecter', text: JSON.stringify({ type: 'object', required: ['commande'], properties: { commande: { type: 'object', required: ['id', 'client', 'lignes'], properties: { id: { type: 'integer' }, client: { type: 'object', properties: { email: { type: 'string', format: 'email' } } }, lignes: { type: 'array', minItems: 1, items: { type: 'object', required: ['produit', 'prix'], properties: { quantite: { type: 'integer', minimum: 1 } } } } } } } }, null, 2) },
+  };
+  let mode = 'compare';
+
+  function check() {
+    const verdict = $('verdict'), list = $('findings'), text = other.value, schema = mode === 'schema';
+    verdict.className = ''; verdict.textContent = ''; list.replaceChildren();
+    const say = (s, cls, small) => { verdict.className = cls || ''; verdict.textContent = s; if (small) verdict.append(el('small', '', small)); };
+    if (!text.trim() || !input.value.trim()) return say(OTHER[mode].hint + '.');
+    if (!parsed) return say('Corrige d’abord le texte de gauche.', 'bad');
+    if (schema && kind === 'xml') return say('Un JSON Schema ne vérifie que du JSON, et le texte de gauche est en XML.', 'bad');
+    let second;
+    try {
+      if (!schema && F.detect(text) !== kind) return say('Les deux textes doivent être du même format.', 'bad');
+      second = (kind === 'xml' ? F.parseXml(text) : F.parseJson(text)).tree;
+    } catch (e) {
+      if (!(e instanceof F.ParseError)) throw e;
+      const p = F.position(text, e.pos); return say(e.message, 'bad', 'À droite, ligne ' + p.line + ', colonne ' + p.column + (e.hint ? '. ' + e.hint : ''));
+    }
+    const more = n => { if (n > 500) list.append(el('li', 'c', 'Les 500 premiers sont affichés.')); };
+    const add = (pos, otherPos, ...parts) => { const li = el('li'), b = button('', () => { if (pos !== undefined) go(pos); if (otherPos !== undefined) go(otherPos, other); }); b.append(...parts); li.append(b); list.append(li); };
+    const cut = s => s.length > 300 ? s.slice(0, 300) + '…' : s;
+    if (schema) {
+      let r;
+      try { r = C.validate(parsed, second); } catch (e) { return say(e.message, 'bad'); }
+      const unchecked = r.ignored.length ? 'Règles non vérifiées : ' + r.ignored.join(', ') : '';
+      say(r.errors.length ? r.errors.length + (r.errors.length > 1 ? ' erreurs' : ' erreur') : 'Le JSON respecte le schéma', r.errors.length ? 'bad' : unchecked ? '' : 'good', unchecked);
+      r.errors.slice(0, 500).forEach(e => add(e.pos, undefined, el('span', 'badge removed', 'Ligne ' + F.position(input.value, e.pos).line), el('code', '', e.path), el('span', 'v', e.message)));
+      more(r.errors.length);
+    } else {
+      const d = C.compare(parsed, second, { anyOrder: $('order').checked });
+      say(d.length ? d.length + (d.length > 1 ? ' différences' : ' différence') : 'Les deux contenus sont identiques', d.length ? '' : 'good', d.length ? '' : kind === 'json' ? 'L’ordre des clés et l’écriture des nombres (1.10 ou 1.1) ne comptent pas.' : 'L’ordre des attributs, les commentaires et l’indentation ne comptent pas.');
+      d.slice(0, 500).forEach(x => { const v = el('span', 'v mono'); if (x.before !== undefined) v.append(el('del', '', cut(x.before) || '(vide)')); if (x.before !== undefined && x.after !== undefined) v.append(' '); if (x.after !== undefined) v.append(el('ins', '', cut(x.after) || '(vide)')); add(x.pos, x.otherPos, el('span', 'badge ' + x.kind, KINDS[x.kind]), el('code', '', x.path), v); });
+      more(d.length);
+    }
+  }
+
   // ---- Events -----------------------------------------------------------------------------
 
   function changed() { fixes = []; clearTimeout(timer); run(); if (input.value.length < 200000) store.set('json-xml-text', input.value); }
   input.oninput = () => { clearTimeout(timer); timer = setTimeout(changed, input.value.length > 200000 ? 500 : 120); };
   input.onscroll = () => { gutter.scrollTop = input.scrollTop; };
   for (const id of ['indent', 'sort', 'short']) $(id).onchange = () => { store.set('json-xml-' + id, id === 'indent' ? $(id).value : $(id).checked ? '1' : ''); run(); };
-  function tab(isTree) { $('tabText').setAttribute('aria-selected', !isTree); $('tabTree').setAttribute('aria-selected', isTree); out.hidden = isTree; treeView.hidden = $('find').hidden = !isTree; if (isTree) drawTree(); }
-  $('tabText').onclick = () => tab(false);
-  $('tabTree').onclick = () => tab(true);
+  const TABS = { text: 'tabText', tree: 'tabTree', compare: 'tabCompare', schema: 'tabSchema' };
+  function tab(name) {
+    for (const [k, id] of Object.entries(TABS)) $(id).setAttribute('aria-selected', k === name);
+    const second = name === 'compare' || name === 'schema';
+    out.hidden = name !== 'text'; treeView.hidden = $('find').hidden = name !== 'tree'; checkView.hidden = !second; $('resultTools').hidden = second;
+    if (name === 'tree') drawTree();
+    if (second) { mode = name; $('otherTitle').textContent = OTHER[mode].title; other.placeholder = OTHER[mode].hint; $('orderBox').hidden = mode === 'schema'; other.value = store.get('json-xml-' + mode) ?? (input.value === SAMPLE ? OTHER[mode].text : ''); other.scrollTop = 0; check(); }
+  }
+  for (const [k, id] of Object.entries(TABS)) $(id).onclick = () => tab(k);
+  const otherChanged = () => { if (other.value.length < 200000) store.set('json-xml-' + mode, other.value); check(); };
+  other.oninput = () => { clearTimeout(other.timer); other.timer = setTimeout(otherChanged, 200); };
+  $('otherFile').onchange = async e => { const f = e.target.files[0]; if (f) { other.value = await f.text(); other.scrollTop = 0; otherChanged(); } e.target.value = ''; };
+  $('order').onchange = check;
   $('find').oninput = drawTree;
   $('copy').onclick = () => copy(result, 'Copié');
   $('copyPath').onclick = () => copy(path, 'Chemin copié');
   $('save').onclick = () => { const a = el('a'); a.href = URL.createObjectURL(new Blob([result + '\n'], { type: kind === 'xml' ? 'application/xml' : 'application/json' })); a.download = 'resultat.' + kind; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
-  $('clear').onclick = () => setText('');
+  $('clear').onclick = () => { setText(''); for (const k of ['compare', 'schema']) try { localStorage.removeItem('json-xml-' + k); } catch { /* private window */ } other.value = ''; if (!checkView.hidden) check(); };
   $('sample').onclick = () => setText(SAMPLE);
   const open = async f => { if (f) { input.value = await f.text(); input.scrollTop = 0; changed(); } };
   $('file').onchange = e => { open(e.target.files[0]); e.target.value = ''; };
   addEventListener('dragover', e => { e.preventDefault(); $('left').classList.add('drop'); });
   addEventListener('dragleave', e => { if (!e.relatedTarget) $('left').classList.remove('drop'); });
-  addEventListener('drop', e => { e.preventDefault(); $('left').classList.remove('drop'); open(e.dataTransfer.files[0]); });
+  addEventListener('drop', async e => { e.preventDefault(); $('left').classList.remove('drop'); const f = e.dataTransfer.files[0]; if (checkView.contains(e.target)) { if (f) { other.value = await f.text(); otherChanged(); } } else open(f); });
   $('theme').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; store.set('theme', t); };
 
   $('indent').value = store.get('json-xml-indent') || '2';

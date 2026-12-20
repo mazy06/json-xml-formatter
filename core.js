@@ -67,6 +67,12 @@
 
     function value() {
       space();
+      const pos = i, node = read();
+      node.pos = pos;
+      return node;
+    }
+
+    function read() {
       const start = i, c = text[i];
       if (c === '{' || c === '[') {
         if (++depth > 2000) fail('Plus de 2000 niveaux imbriqués');
@@ -154,7 +160,7 @@
     if (!n.items) return n;
     const items = n.items.map(e => ({ key: e.key, value: sortKeys(e.value) }));
     if (n.t === 'obj') items.sort((a, b) => { const x = JSON.parse(a.key), y = JSON.parse(b.key); return x < y ? -1 : x > y ? 1 : 0; });
-    return { t: n.t, items };
+    return { t: n.t, items, pos: n.pos };
   }
 
   /** @param unit indentation, or '' for a single line; @param width simple lists shorter than this stay on one line */

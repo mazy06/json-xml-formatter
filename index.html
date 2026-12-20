@@ -26,16 +26,24 @@
     <div class="edit"><div class="gutter" id="gutter" aria-hidden="true"></div><textarea id="in" spellcheck="false" autocomplete="off" autocapitalize="off" aria-labelledby="inTitle" placeholder="Colle du JSON ou du XML, ou dépose un fichier ici"></textarea></div>
   </section>
   <section class="pane" aria-label="Résultat">
-    <header><div class="tabs" role="tablist"><button role="tab" id="tabText" aria-selected="true" aria-controls="out">Texte</button><button role="tab" id="tabTree" aria-selected="false" aria-controls="treeView">Arbre</button></div>
+    <header><div class="tabs" role="tablist"><button role="tab" id="tabText" aria-selected="true" aria-controls="out">Texte</button><button role="tab" id="tabTree" aria-selected="false" aria-controls="treeView">Arbre</button><button role="tab" id="tabCompare" aria-selected="false" aria-controls="checkView">Comparer</button><button role="tab" id="tabSchema" aria-selected="false" aria-controls="checkView">Schéma</button></div>
       <input type="search" id="find" placeholder="Chercher dans l’arbre" aria-label="Chercher dans l’arbre" hidden><span class="grow"></span>
-      <button id="save">Enregistrer</button><button class="main" id="copy">Copier</button></header>
+      <span id="resultTools"><button id="save">Enregistrer</button><button class="main" id="copy">Copier</button></span></header>
     <pre id="out" tabindex="0"></pre>
     <div id="treeView" hidden style="flex:1;min-height:0;display:flex;flex-direction:column"><div id="tree" class="mono"></div>
       <div class="path"><code id="path">Clique sur un élément pour voir son chemin</code><button id="copyPath" disabled>Copier le chemin</button></div></div>
+    <div id="checkView" hidden>
+      <div class="second"><div class="bar"><b id="otherTitle"></b><span class="grow"></span>
+        <label class="check" id="orderBox"><input type="checkbox" id="order">Ignorer l’ordre des listes</label>
+        <label class="file"><input type="file" id="otherFile" accept=".json,.xml,.txt,.log,.geojson,.pom" style="position:absolute;opacity:0;width:1px">Ouvrir</label></div>
+        <textarea id="other" spellcheck="false" autocomplete="off" autocapitalize="off" aria-labelledby="otherTitle"></textarea></div>
+      <p id="verdict" role="status"></p><ul id="findings"></ul>
+    </div>
   </section>
 </main>
 <div class="toast" id="toast" role="status"></div>
 <script src="core.js"></script>
+<script src="check.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
